@@ -210,7 +210,7 @@ INITIAL_DATA = {
         {"en": "Figure out", "tr": "çözmek, anlamak", "ex_en": "It took a few minutes to figure out the cause.", "ex_tr": "Nedeni anlamak birkaç dakika sürdü."},
         {"en": "Get away with", "tr": "yanına kar kalmak", "ex_en": "They shouldn't get away with breaking rules.", "ex_tr": "Kuralları çiğnemek yanlarına kar kalmamalı."},
         {"en": "Hold up", "tr": "geçerliliğini korumak/geciktirmek", "ex_en": "Traffic held us up on the way.", "ex_tr": "Yolda trafik bizi geciktirdi."},
-        {"en": "Lead to", "tr": "yol açmak, neden olmak", "ex_tr": "Careless habits can lead to mistakes.", "ex_tr": "Dikkatsiz alışkanlıklar hatalara yol açabilir."},
+        {"en": "Lead to", "tr": "yol açmak, neden olmak", "ex_en": "Careless habits can lead to mistakes.", "ex_tr": "Dikkatsiz alışkanlıklar hatalara yol açabilir."},
         {"en": "Make up for", "tr": "telafi etmek", "ex_en": "We can make up for the lost time tomorrow.", "ex_tr": "Kaybedilen zamanı yarın telafi edebiliriz."},
         {"en": "Point out", "tr": "belirtmek, işaret etmek", "ex_en": "He pointed out a key detail in the text.", "ex_tr": "Metindeki önemli bir ayrıntıya dikkat çekti."},
         {"en": "Once in a blue moon", "tr": "kırk yılda bir", "ex_en": "We eat out once in a blue moon.", "ex_tr": "Kırk yılda bir dışarıda yeriz."},
@@ -466,25 +466,38 @@ if st.session_state.active_page == "cards":
                 max-width: 420px;
                 aspect-ratio: 1 / 1;
                 max-height: 410px;
-                perspective: 1100px;
+                perspective: 1200px;
                 position: relative;
                 touch-action: pan-y;
             }}
-            .swipe-card {{
+            .swipe-wrapper {{
                 width: 100%;
                 height: 100%;
                 position: relative;
                 transform-style: preserve-3d;
-                transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-                border-radius: 26px;
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
                 cursor: pointer;
             }}
-            .swipe-card.dragging {{
+            .swipe-wrapper.dragging {{
                 transition: none !important;
+            }}
+            .flip-inner {{
+                width: 100%;
+                height: 100%;
+                position: relative;
+                transform-style: preserve-3d;
+                -webkit-transform-style: preserve-3d;
+                transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+                transform: rotateY(0deg);
+            }}
+            .flip-inner.is-flipped {{
+                transform: rotateY(180deg);
             }}
             .face {{
                 position: absolute;
                 inset: 0;
+                width: 100%;
+                height: 100%;
                 backface-visibility: hidden;
                 -webkit-backface-visibility: hidden;
                 background-color: #2D6A4F;
@@ -498,11 +511,12 @@ if st.session_state.active_page == "cards":
                 text-align: center;
                 box-shadow: 0 12px 28px rgba(27, 67, 50, 0.22);
                 border: 2px solid #40916C;
-                transition: background-color 0.15s ease, border-color 0.15s ease;
+                transition: background-color 0.14s ease, border-color 0.14s ease;
                 overflow: hidden;
             }}
             .face.back {{
                 transform: rotateY(180deg);
+                -webkit-transform: rotateY(180deg);
                 background-color: #1B4332;
                 border-color: #52B788;
             }}
@@ -589,17 +603,19 @@ if st.session_state.active_page == "cards":
         </head>
         <body>
             <div class="stage" id="stage">
-                <div class="swipe-card" id="card">
-                    <div class="face front" id="frontFace">
-                        <div class="badge" id="frontBadge"></div>
-                        <div class="main-text" id="frontMain"></div>
-                    </div>
-                    <div class="face back" id="backFace">
-                        <div class="badge" id="backBadge"></div>
-                        <div class="main-text" id="backMain"></div>
-                        <div class="ex-box" id="exBox" style="display:none;">
-                            <div id="backExEn"></div>
-                            <div class="ex-tr" id="backExTr"></div>
+                <div class="swipe-wrapper" id="swipeWrapper">
+                    <div class="flip-inner" id="flipInner">
+                        <div class="face front" id="frontFace">
+                            <div class="badge" id="frontBadge"></div>
+                            <div class="main-text" id="frontMain"></div>
+                        </div>
+                        <div class="face back" id="backFace">
+                            <div class="badge" id="backBadge"></div>
+                            <div class="main-text" id="backMain"></div>
+                            <div class="ex-box" id="exBox" style="display:none;">
+                                <div id="backExEn"></div>
+                                <div class="ex-tr" id="backExTr"></div>
+                            </div>
                         </div>
                     </div>
                     <div class="status-rect" id="statusRect"></div>
@@ -623,29 +639,32 @@ if st.session_state.active_page == "cards":
                     document.getElementById("backExTr").innerText = data.backExTr || "";
                 }}
 
-                const card = document.getElementById("card");
+                const swipeWrapper = document.getElementById("swipeWrapper");
+                const flipInner = document.getElementById("flipInner");
                 const frontFace = document.getElementById("frontFace");
                 const backFace = document.getElementById("backFace");
                 const statusRect = document.getElementById("statusRect");
 
-                let isFlipped = false;
+                let flipped = false;
                 let startX = 0;
                 let currentX = 0;
                 let isDragging = false;
                 let movedDistance = 0;
                 let committed = false;
 
-                function applyCardTransform(dx, rotZ) {{
-                    const flipDeg = isFlipped ? 180 : 0;
-                    card.style.transform = `translateX(${{dx}}px) rotateY(${{flipDeg}}deg) rotateZ(${{rotZ}}deg)`;
+                function setSwipePosition(dx, rotZ) {{
+                    swipeWrapper.style.transform = `translateX(${{dx}}px) rotateZ(${{rotZ}}deg)`;
                 }}
 
-                function updateVisualDrag(dx) {{
-                    applyCardTransform(dx, dx * 0.06);
-
+                function clearTint() {{
                     frontFace.classList.remove("tint-right", "tint-left");
                     backFace.classList.remove("tint-right", "tint-left");
                     statusRect.classList.remove("show-right", "show-left");
+                }}
+
+                function updateVisualDrag(dx) {{
+                    setSwipePosition(dx, dx * 0.06);
+                    clearTint();
 
                     if (dx > 28) {{
                         frontFace.classList.add("tint-right");
@@ -660,34 +679,32 @@ if st.session_state.active_page == "cards":
                     }}
                 }}
 
-                function resetCard() {{
-                    card.classList.remove("dragging");
-                    frontFace.classList.remove("tint-right", "tint-left");
-                    backFace.classList.remove("tint-right", "tint-left");
-                    statusRect.classList.remove("show-right", "show-left");
-                    applyCardTransform(0, 0);
+                function toggleFlip180() {{
+                    flipped = !flipped;
+                    flipInner.classList.toggle("is-flipped", flipped);
                 }}
 
                 function triggerSwipe(direction) {{
                     if (committed) return;
                     committed = true;
-                    card.classList.remove("dragging");
-                    card.style.transition = "transform 0.34s ease-in, opacity 0.34s ease-in";
+                    swipeWrapper.classList.remove("dragging");
+                    swipeWrapper.style.transition = "transform 0.34s ease-in, opacity 0.34s ease-in";
+                    clearTint();
 
                     if (direction === "right") {{
                         frontFace.classList.add("tint-right");
                         backFace.classList.add("tint-right");
                         statusRect.innerText = "DOĞRU";
                         statusRect.classList.add("show-right");
-                        applyCardTransform(460, 18);
+                        setSwipePosition(460, 18);
                     }} else {{
                         frontFace.classList.add("tint-left");
                         backFace.classList.add("tint-left");
                         statusRect.innerText = "YANLIŞ";
                         statusRect.classList.add("show-left");
-                        applyCardTransform(-460, -18);
+                        setSwipePosition(-460, -18);
                     }}
-                    card.style.opacity = "0";
+                    swipeWrapper.style.opacity = "0";
 
                     setTimeout(() => {{
                         try {{
@@ -710,7 +727,7 @@ if st.session_state.active_page == "cards":
                     movedDistance = 0;
                     startX = clientX;
                     currentX = clientX;
-                    card.classList.add("dragging");
+                    swipeWrapper.classList.add("dragging");
                 }}
 
                 function onPointerMove(clientX) {{
@@ -731,30 +748,28 @@ if st.session_state.active_page == "cards":
                     }} else if (dx < -85) {{
                         triggerSwipe("left");
                     }} else {{
-                        card.classList.remove("dragging");
-                        frontFace.classList.remove("tint-right", "tint-left");
-                        backFace.classList.remove("tint-right", "tint-left");
-                        statusRect.classList.remove("show-right", "show-left");
+                        swipeWrapper.classList.remove("dragging");
+                        clearTint();
+                        setSwipePosition(0, 0);
                         if (movedDistance < 12) {{
-                            isFlipped = !isFlipped;
+                            toggleFlip180();
                         }}
-                        applyCardTransform(0, 0);
                     }}
                 }}
 
-                card.addEventListener("touchstart", (e) => {{
+                swipeWrapper.addEventListener("touchstart", (e) => {{
                     if (e.touches.length > 0) onPointerDown(e.touches[0].clientX);
                 }}, {{ passive: true }});
 
-                card.addEventListener("touchmove", (e) => {{
+                swipeWrapper.addEventListener("touchmove", (e) => {{
                     if (e.touches.length > 0) onPointerMove(e.touches[0].clientX);
                 }}, {{ passive: true }});
 
-                card.addEventListener("touchend", () => {{
+                swipeWrapper.addEventListener("touchend", () => {{
                     onPointerUp();
                 }});
 
-                card.addEventListener("mousedown", (e) => {{
+                swipeWrapper.addEventListener("mousedown", (e) => {{
                     onPointerDown(e.clientX);
                 }});
 
