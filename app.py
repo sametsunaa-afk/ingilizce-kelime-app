@@ -2,7 +2,6 @@ import streamlit as st
 import streamlit.components.v1 as components
 import json
 import os
-import random
 from io import BytesIO
 from gtts import gTTS
 
@@ -270,25 +269,6 @@ def generate_audio(text):
     fp.seek(0)
     return fp.read()
 
-def build_deck(level):
-    word_list = st.session_state.words_db[level]
-    shuffled = random.sample(word_list, len(word_list))
-    deck = []
-    for w in shuffled:
-        direction = random.choice(["EN_TO_TR", "TR_TO_EN"])
-        deck.append({
-            "word": w,
-            "direction": direction
-        })
-    return deck
-
-def init_deck(level):
-    st.session_state.deck = build_deck(level)
-    st.session_state.deck_pos = 0
-    st.session_state.round_num = st.session_state.get("round_num", 1) + 1
-    st.session_state.correct_count = 0
-    st.session_state.wrong_count = 0
-
 # --- SESSION STATE ---
 if "words_db" not in st.session_state:
     st.session_state.words_db = load_words()
@@ -301,19 +281,6 @@ if "active_page" not in st.session_state:
 
 if "menu_open" not in st.session_state:
     st.session_state.menu_open = False
-
-if "round_num" not in st.session_state:
-    st.session_state.round_num = 1
-
-if "correct_count" not in st.session_state:
-    st.session_state.correct_count = 0
-
-if "wrong_count" not in st.session_state:
-    st.session_state.wrong_count = 0
-
-if "deck" not in st.session_state:
-    st.session_state.deck = build_deck(st.session_state.current_level)
-    st.session_state.deck_pos = 0
 
 # --- ÜST BAR: SOL ÜSTTE 3 ÇİZGİ MENÜ + BAŞLIK ---
 top_c1, top_c2, top_c3 = st.columns([1.2, 5.6, 1.2])
@@ -356,7 +323,6 @@ with lvl_c1:
         b1_label = f"✅ {b1_label}"
     if st.button(b1_label, key="btn_lvl_b1"):
         st.session_state.current_level = "B1"
-        init_deck("B1")
         st.rerun()
 with lvl_c2:
     b2_label = f"📗 B2 ({len(st.session_state.words_db['B2'])})"
@@ -364,431 +330,440 @@ with lvl_c2:
         b2_label = f"✅ {b2_label}"
     if st.button(b2_label, key="btn_lvl_b2"):
         st.session_state.current_level = "B2"
-        init_deck("B2")
         st.rerun()
 
 level = st.session_state.current_level
 words = st.session_state.words_db[level]
 
-# --- SAYFA 1: BÜYÜK YEŞİL KARE KART ---
+# --- SAYFA 1: TAMAMEN İSTEMCİ TARAFLI (SIFIR YENİLEMELİ) SWIPE & FLIP KARTLAR ---
 if st.session_state.active_page == "cards":
-    deck = st.session_state.deck
-    total = len(deck)
-    pos = st.session_state.deck_pos
+    deck_json = json.dumps(words, ensure_ascii=False)
 
-    if total > 0:
-        if pos >= total:
-            pos = 0
-            st.session_state.deck_pos = 0
+    card_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        * {{
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }}
+        body {{
+            margin: 0;
+            padding: 4px;
+            background: transparent;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }}
+        .stats-bar {{
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #2D6A4F;
+            margin-bottom: 10px;
+        }}
+        .stage {{
+            width: 100%;
+            max-width: 420px;
+            aspect-ratio: 1 / 1;
+            max-height: 390px;
+            position: relative;
+            perspective: 1200px;
+            touch-action: pan-y;
+        }}
+        .swipe-box {{
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+            cursor: pointer;
+        }}
+        .swipe-box.dragging {{
+            transition: none !important;
+        }}
+        .card-face {{
+            width: 100%;
+            height: 100%;
+            border-radius: 26px;
+            background-color: #2D6A4F;
+            color: #FFFFFF;
+            padding: 26px 22px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 12px 28px rgba(27, 67, 50, 0.22);
+            border: 2px solid #40916C;
+            transition: transform 0.28s ease, background-color 0.14s ease, border-color 0.14s ease;
+            position: relative;
+            overflow: hidden;
+        }}
+        .card-face.is-back {{
+            background-color: #1B4332;
+            border-color: #52B788;
+        }}
+        .card-face.flip-anim {{
+            transform: rotateY(90deg);
+        }}
+        .card-face.tint-right {{
+            background-color: #1E8E3E !important;
+            border-color: #6EE7B7 !important;
+        }}
+        .card-face.tint-left {{
+            background-color: #C62828 !important;
+            border-color: #FCA5A5 !important;
+        }}
+        .badge {{
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: rgba(255, 255, 255, 0.16);
+            padding: 5px 12px;
+            border-radius: 999px;
+            margin-bottom: 14px;
+        }}
+        .main-text {{
+            font-size: 1.95rem;
+            font-weight: 800;
+            line-height: 1.25;
+            margin: 6px 0;
+            word-break: break-word;
+        }}
+        .ex-box {{
+            margin-top: 14px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+            line-height: 1.35;
+            max-height: 110px;
+            overflow-y: auto;
+        }}
+        .ex-tr {{
+            opacity: 0.88;
+            margin-top: 4px;
+            font-size: 0.8rem;
+        }}
+        .status-rect {{
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.85);
+            padding: 12px 26px;
+            border-radius: 12px;
+            font-size: 1.65rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 20;
+            background: #FFFFFF;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+            transition: opacity 0.12s ease, transform 0.12s ease;
+        }}
+        .status-rect.show-right {{
+            opacity: 1;
+            color: #1E8E3E;
+            border: 4px solid #1E8E3E;
+            transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+        }}
+        .status-rect.show-left {{
+            opacity: 1;
+            color: #C62828;
+            border: 4px solid #C62828;
+            transform: translate(-50%, -50%) rotate(8deg) scale(1);
+        }}
+        .hint-bar {{
+            margin-top: 10px;
+            width: 100%;
+            max-width: 420px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #2D6A4F;
+            padding: 0 6px;
+        }}
+        .audio-btn {{
+            margin-top: 14px;
+            width: 100%;
+            max-width: 420px;
+            background-color: #2D6A4F;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 16px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(45, 106, 79, 0.2);
+        }}
+        .audio-btn:active {{
+            background-color: #1B4332;
+        }}
+    </style>
+    </head>
+    <body>
+        <div class="stats-bar" id="statsBar"></div>
 
-        item = deck[pos]
-        w = item["word"]
-        direction = item["direction"]
-
-        if direction == "EN_TO_TR":
-            front_badge = f"{level} • 🇬🇧 İNGİLİZCE"
-            front_main = w["en"]
-            back_badge = f"{level} • 🇹🇷 TÜRKÇE KARŞILIĞI"
-            back_main = w["tr"]
-            back_ex_en = w.get("ex_en", "")
-            back_ex_tr = w.get("ex_tr", "")
-        else:
-            front_badge = f"{level} • 🇹🇷 TÜRKÇE"
-            front_main = w["tr"]
-            back_badge = f"{level} • 🇬🇧 İNGİLİZCE KARŞILIĞI"
-            back_main = w["en"]
-            back_ex_en = w.get("ex_en", "")
-            back_ex_tr = w.get("ex_tr", "")
-
-        st.caption(
-            f"Kart {pos + 1} / {total} • "
-            f"✅ Doğru: {st.session_state.correct_count} • "
-            f"❌ Yanlış: {st.session_state.wrong_count}"
-        )
-
-        qp = st.query_params
-        swipe_dir = qp.get("swipe_dir", None)
-        swipe_seq = qp.get("swipe_seq", None)
-
-        if "last_swipe_seq" not in st.session_state:
-            st.session_state.last_swipe_seq = None
-
-        if swipe_dir in ["right", "left"] and swipe_seq and swipe_seq != st.session_state.last_swipe_seq:
-            st.session_state.last_swipe_seq = swipe_seq
-            if swipe_dir == "right":
-                st.session_state.correct_count += 1
-            else:
-                st.session_state.wrong_count += 1
-
-            if pos + 1 < total:
-                st.session_state.deck_pos += 1
-            else:
-                init_deck(level)
-
-            st.query_params.clear()
-            st.rerun()
-
-        card_payload = json.dumps({
-            "round": st.session_state.round_num,
-            "pos": pos,
-            "frontBadge": front_badge,
-            "frontMain": front_main,
-            "backBadge": back_badge,
-            "backMain": back_main,
-            "backExEn": back_ex_en,
-            "backExTr": back_ex_tr
-        }, ensure_ascii=False)
-
-        card_html = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-        <style>
-            * {{
-                box-sizing: border-box;
-                -webkit-tap-highlight-color: transparent;
-                user-select: none;
-            }}
-            body {{
-                margin: 0;
-                padding: 6px 4px;
-                background: transparent;
-                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                overflow: hidden;
-            }}
-            .stage {{
-                width: 100%;
-                max-width: 420px;
-                aspect-ratio: 1 / 1;
-                max-height: 410px;
-                perspective: 1200px;
-                position: relative;
-                touch-action: pan-y;
-            }}
-            .swipe-wrapper {{
-                width: 100%;
-                height: 100%;
-                position: relative;
-                transform-style: preserve-3d;
-                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
-                cursor: pointer;
-            }}
-            .swipe-wrapper.dragging {{
-                transition: none !important;
-            }}
-            .flip-inner {{
-                width: 100%;
-                height: 100%;
-                position: relative;
-                transform-style: preserve-3d;
-                -webkit-transform-style: preserve-3d;
-                transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
-                transform: rotateY(0deg);
-            }}
-            .flip-inner.is-flipped {{
-                transform: rotateY(180deg);
-            }}
-            .face {{
-                position: absolute;
-                inset: 0;
-                width: 100%;
-                height: 100%;
-                backface-visibility: hidden;
-                -webkit-backface-visibility: hidden;
-                background-color: #2D6A4F;
-                color: #FFFFFF;
-                border-radius: 26px;
-                padding: 24px 20px;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                text-align: center;
-                box-shadow: 0 12px 28px rgba(27, 67, 50, 0.22);
-                border: 2px solid #40916C;
-                transition: background-color 0.14s ease, border-color 0.14s ease;
-                overflow: hidden;
-            }}
-            .face.back {{
-                transform: rotateY(180deg);
-                -webkit-transform: rotateY(180deg);
-                background-color: #1B4332;
-                border-color: #52B788;
-            }}
-            .face.tint-right {{
-                background-color: #1E8E3E !important;
-                border-color: #6EE7B7 !important;
-            }}
-            .face.tint-left {{
-                background-color: #C62828 !important;
-                border-color: #FCA5A5 !important;
-            }}
-            .badge {{
-                font-size: 0.76rem;
-                font-weight: 700;
-                letter-spacing: 0.5px;
-                background: rgba(255, 255, 255, 0.16);
-                padding: 5px 12px;
-                border-radius: 999px;
-                margin-bottom: 14px;
-            }}
-            .main-text {{
-                font-size: 1.9rem;
-                font-weight: 800;
-                line-height: 1.25;
-                margin: 6px 0;
-                word-break: break-word;
-            }}
-            .ex-box {{
-                margin-top: 14px;
-                background: rgba(255, 255, 255, 0.12);
-                border-radius: 14px;
-                padding: 10px 12px;
-                font-size: 0.84rem;
-                line-height: 1.35;
-                max-height: 105px;
-                overflow-y: auto;
-            }}
-            .ex-tr {{
-                opacity: 0.88;
-                margin-top: 4px;
-                font-size: 0.8rem;
-            }}
-            .status-rect {{
-                position: absolute;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%) scale(0.85);
-                padding: 12px 26px;
-                border-radius: 12px;
-                font-size: 1.65rem;
-                font-weight: 900;
-                letter-spacing: 2px;
-                opacity: 0;
-                pointer-events: none;
-                z-index: 20;
-                transition: opacity 0.12s ease, transform 0.12s ease;
-                background: #FFFFFF;
-                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-            }}
-            .status-rect.show-right {{
-                opacity: 1;
-                color: #1E8E3E;
-                border: 4px solid #1E8E3E;
-                transform: translate(-50%, -50%) rotate(-8deg) scale(1);
-            }}
-            .status-rect.show-left {{
-                opacity: 1;
-                color: #C62828;
-                border: 4px solid #C62828;
-                transform: translate(-50%, -50%) rotate(8deg) scale(1);
-            }}
-            .hint-bar {{
-                margin-top: 10px;
-                width: 100%;
-                max-width: 420px;
-                display: flex;
-                justify-content: space-between;
-                font-size: 0.78rem;
-                font-weight: 700;
-                color: #2D6A4F;
-                padding: 0 6px;
-            }}
-        </style>
-        </head>
-        <body>
-            <div class="stage" id="stage">
-                <div class="swipe-wrapper" id="swipeWrapper">
-                    <div class="flip-inner" id="flipInner">
-                        <div class="face front" id="frontFace">
-                            <div class="badge" id="frontBadge"></div>
-                            <div class="main-text" id="frontMain"></div>
-                        </div>
-                        <div class="face back" id="backFace">
-                            <div class="badge" id="backBadge"></div>
-                            <div class="main-text" id="backMain"></div>
-                            <div class="ex-box" id="exBox" style="display:none;">
-                                <div id="backExEn"></div>
-                                <div class="ex-tr" id="backExTr"></div>
-                            </div>
-                        </div>
+        <div class="stage">
+            <div class="swipe-box" id="swipeBox">
+                <div class="card-face" id="cardFace">
+                    <div class="badge" id="cardBadge"></div>
+                    <div class="main-text" id="cardMain"></div>
+                    <div class="ex-box" id="exBox" style="display:none;">
+                        <div id="cardExEn"></div>
+                        <div class="ex-tr" id="cardExTr"></div>
                     </div>
-                    <div class="status-rect" id="statusRect"></div>
                 </div>
+                <div class="status-rect" id="statusRect"></div>
             </div>
-            <div class="hint-bar">
-                <span>⬅️ Sola Kaydır: YANLIŞ</span>
-                <span>Sağa Kaydır: DOĞRU ➡️</span>
-            </div>
+        </div>
 
-            <script>
-                const data = {card_payload};
-                document.getElementById("frontBadge").innerText = data.frontBadge;
-                document.getElementById("frontMain").innerText = data.frontMain;
-                document.getElementById("backBadge").innerText = data.backBadge;
-                document.getElementById("backMain").innerText = data.backMain;
+        <div class="hint-bar">
+            <span>⬅️ Sola Kaydır: YANLIŞ</span>
+            <span>Sağa Kaydır: DOĞRU ➡️</span>
+        </div>
 
-                if (data.backExEn) {{
-                    document.getElementById("exBox").style.display = "block";
-                    document.getElementById("backExEn").innerText = '"' + data.backExEn + '"';
-                    document.getElementById("backExTr").innerText = data.backExTr || "";
+        <button class="audio-btn" id="speakBtn">🔊 Kelimeyi Seslendir</button>
+
+        <script>
+            const LEVEL = "{level}";
+            const RAW_WORDS = {deck_json};
+
+            function shuffleArray(arr) {{
+                const copy = arr.slice();
+                for (let i = copy.length - 1; i > 0; i--) {{
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
                 }}
+                return copy;
+            }}
 
-                const swipeWrapper = document.getElementById("swipeWrapper");
-                const flipInner = document.getElementById("flipInner");
-                const frontFace = document.getElementById("frontFace");
-                const backFace = document.getElementById("backFace");
-                const statusRect = document.getElementById("statusRect");
+            function buildDeck() {{
+                return shuffleArray(RAW_WORDS).map(w => ({{
+                    word: w,
+                    direction: Math.random() < 0.5 ? "EN_TO_TR" : "TR_TO_EN"
+                }}));
+            }}
 
-                let flipped = false;
-                let startX = 0;
-                let currentX = 0;
-                let isDragging = false;
-                let movedDistance = 0;
-                let committed = false;
+            let deck = buildDeck();
+            let pos = 0;
+            let isBack = false;
+            let correctCount = 0;
+            let wrongCount = 0;
 
-                function setSwipePosition(dx, rotZ) {{
-                    swipeWrapper.style.transform = `translateX(${{dx}}px) rotateZ(${{rotZ}}deg)`;
-                }}
+            let startX = 0;
+            let currentX = 0;
+            let isDragging = false;
+            let movedDistance = 0;
+            let animating = false;
 
-                function clearTint() {{
-                    frontFace.classList.remove("tint-right", "tint-left");
-                    backFace.classList.remove("tint-right", "tint-left");
-                    statusRect.classList.remove("show-right", "show-left");
-                }}
+            const statsBar = document.getElementById("statsBar");
+            const swipeBox = document.getElementById("swipeBox");
+            const cardFace = document.getElementById("cardFace");
+            const cardBadge = document.getElementById("cardBadge");
+            const cardMain = document.getElementById("cardMain");
+            const exBox = document.getElementById("exBox");
+            const cardExEn = document.getElementById("cardExEn");
+            const cardExTr = document.getElementById("cardExTr");
+            const statusRect = document.getElementById("statusRect");
+            const speakBtn = document.getElementById("speakBtn");
 
-                function updateVisualDrag(dx) {{
-                    setSwipePosition(dx, dx * 0.06);
-                    clearTint();
+            function updateStats() {{
+                statsBar.innerText = `Kart ${{pos + 1}} / ${{deck.length}} • ✅ Doğru: ${{correctCount}} • ❌ Yanlış: ${{wrongCount}}`;
+            }}
 
-                    if (dx > 28) {{
-                        frontFace.classList.add("tint-right");
-                        backFace.classList.add("tint-right");
-                        statusRect.innerText = "DOĞRU";
-                        statusRect.classList.add("show-right");
-                    }} else if (dx < -28) {{
-                        frontFace.classList.add("tint-left");
-                        backFace.classList.add("tint-left");
-                        statusRect.innerText = "YANLIŞ";
-                        statusRect.classList.add("show-left");
-                    }}
-                }}
+            function renderCurrentFace() {{
+                const item = deck[pos];
+                const w = item.word;
+                const enToTr = item.direction === "EN_TO_TR";
 
-                function toggleFlip180() {{
-                    flipped = !flipped;
-                    flipInner.classList.toggle("is-flipped", flipped);
-                }}
-
-                function triggerSwipe(direction) {{
-                    if (committed) return;
-                    committed = true;
-                    swipeWrapper.classList.remove("dragging");
-                    swipeWrapper.style.transition = "transform 0.34s ease-in, opacity 0.34s ease-in";
-                    clearTint();
-
-                    if (direction === "right") {{
-                        frontFace.classList.add("tint-right");
-                        backFace.classList.add("tint-right");
-                        statusRect.innerText = "DOĞRU";
-                        statusRect.classList.add("show-right");
-                        setSwipePosition(460, 18);
+                if (!isBack) {{
+                    cardFace.classList.remove("is-back");
+                    if (enToTr) {{
+                        cardBadge.innerText = `${{LEVEL}} • 🇬🇧 İNGİLİZCE`;
+                        cardMain.innerText = w.en;
                     }} else {{
-                        frontFace.classList.add("tint-left");
-                        backFace.classList.add("tint-left");
-                        statusRect.innerText = "YANLIŞ";
-                        statusRect.classList.add("show-left");
-                        setSwipePosition(-460, -18);
+                        cardBadge.innerText = `${{LEVEL}} • 🇹🇷 TÜRKÇE`;
+                        cardMain.innerText = w.tr;
                     }}
-                    swipeWrapper.style.opacity = "0";
-
-                    setTimeout(() => {{
-                        try {{
-                            const parentUrl = new URL(window.parent.location.href);
-                            parentUrl.searchParams.set("swipe_dir", direction);
-                            parentUrl.searchParams.set("swipe_seq", String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6));
-                            window.parent.history.replaceState({{}}, "", parentUrl.toString());
-                            window.parent.location.replace(parentUrl.toString());
-                        }} catch (e) {{
-                            const url = new URL(window.location.href);
-                            url.searchParams.set("swipe_dir", direction);
-                            window.location.href = url.toString();
-                        }}
-                    }}, 300);
-                }}
-
-                function onPointerDown(clientX) {{
-                    if (committed) return;
-                    isDragging = true;
-                    movedDistance = 0;
-                    startX = clientX;
-                    currentX = clientX;
-                    swipeWrapper.classList.add("dragging");
-                }}
-
-                function onPointerMove(clientX) {{
-                    if (!isDragging || committed) return;
-                    currentX = clientX;
-                    const dx = currentX - startX;
-                    movedDistance = Math.max(movedDistance, Math.abs(dx));
-                    updateVisualDrag(dx);
-                }}
-
-                function onPointerUp() {{
-                    if (!isDragging || committed) return;
-                    isDragging = false;
-                    const dx = currentX - startX;
-
-                    if (dx > 85) {{
-                        triggerSwipe("right");
-                    }} else if (dx < -85) {{
-                        triggerSwipe("left");
+                    exBox.style.display = "none";
+                }} else {{
+                    cardFace.classList.add("is-back");
+                    if (enToTr) {{
+                        cardBadge.innerText = `${{LEVEL}} • 🇹🇷 TÜRKÇE KARŞILIĞI`;
+                        cardMain.innerText = w.tr;
                     }} else {{
-                        swipeWrapper.classList.remove("dragging");
-                        clearTint();
-                        setSwipePosition(0, 0);
-                        if (movedDistance < 12) {{
-                            toggleFlip180();
-                        }}
+                        cardBadge.innerText = `${{LEVEL}} • 🇬🇧 İNGİLİZCE KARŞILIĞI`;
+                        cardMain.innerText = w.en;
+                    }}
+                    if (w.ex_en) {{
+                        exBox.style.display = "block";
+                        cardExEn.innerText = `"${{w.ex_en}}"`;
+                        cardExTr.innerText = w.ex_tr || "";
+                    }} else {{
+                        exBox.style.display = "none";
                     }}
                 }}
+                updateStats();
+            }}
 
-                swipeWrapper.addEventListener("touchstart", (e) => {{
-                    if (e.touches.length > 0) onPointerDown(e.touches[0].clientX);
-                }}, {{ passive: true }});
+            function clearTint() {{
+                cardFace.classList.remove("tint-right", "tint-left");
+                statusRect.classList.remove("show-right", "show-left");
+            }}
 
-                swipeWrapper.addEventListener("touchmove", (e) => {{
-                    if (e.touches.length > 0) onPointerMove(e.touches[0].clientX);
-                }}, {{ passive: true }});
+            function flipCard() {{
+                if (animating) return;
+                animating = true;
+                cardFace.classList.add("flip-anim");
+                setTimeout(() => {{
+                    isBack = !isBack;
+                    renderCurrentFace();
+                    cardFace.classList.remove("flip-anim");
+                    animating = false;
+                }}, 160);
+            }}
 
-                swipeWrapper.addEventListener("touchend", () => {{
-                    onPointerUp();
+            function advanceCard(dir) {{
+                if (dir === "right") {{
+                    correctCount += 1;
+                }} else {{
+                    wrongCount += 1;
+                }}
+
+                pos += 1;
+                if (pos >= deck.length) {{
+                    deck = buildDeck();
+                    pos = 0;
+                }}
+                isBack = false;
+
+                swipeBox.classList.add("dragging");
+                swipeBox.style.transform = "translateX(0px) rotateZ(0deg)";
+                swipeBox.style.opacity = "0";
+                clearTint();
+                renderCurrentFace();
+
+                requestAnimationFrame(() => {{
+                    swipeBox.classList.remove("dragging");
+                    swipeBox.style.opacity = "1";
+                    animating = false;
                 }});
+            }}
 
-                swipeWrapper.addEventListener("mousedown", (e) => {{
-                    onPointerDown(e.clientX);
-                }});
+            function triggerSwipe(dir) {{
+                if (animating) return;
+                animating = true;
+                swipeBox.classList.remove("dragging");
 
-                window.addEventListener("mousemove", (e) => {{
-                    if (isDragging) onPointerMove(e.clientX);
-                }});
+                if (dir === "right") {{
+                    cardFace.classList.add("tint-right");
+                    statusRect.innerText = "DOĞRU";
+                    statusRect.classList.add("show-right");
+                    swipeBox.style.transform = "translateX(460px) rotateZ(18deg)";
+                }} else {{
+                    cardFace.classList.add("tint-left");
+                    statusRect.innerText = "YANLIŞ";
+                    statusRect.classList.add("show-left");
+                    swipeBox.style.transform = "translateX(-460px) rotateZ(-18deg)";
+                }}
+                swipeBox.style.opacity = "0";
 
-                window.addEventListener("mouseup", () => {{
-                    if (isDragging) onPointerUp();
-                }});
-            </script>
-        </body>
-        </html>
-        """
+                setTimeout(() => {{
+                    advanceCard(dir);
+                }}, 260);
+            }}
 
-        components.html(card_html, height=445)
+            function onDown(x) {{
+                if (animating) return;
+                isDragging = true;
+                movedDistance = 0;
+                startX = x;
+                currentX = x;
+                swipeBox.classList.add("dragging");
+            }}
 
-        if st.button("🔊 Kelimeyi Seslendir", key=f"audio_btn_{st.session_state.round_num}_{pos}"):
-            st.audio(generate_audio(w["en"]), format="audio/mp3", autoplay=True)
+            function onMove(x) {{
+                if (!isDragging || animating) return;
+                currentX = x;
+                const dx = currentX - startX;
+                movedDistance = Math.max(movedDistance, Math.abs(dx));
+                swipeBox.style.transform = `translateX(${{dx}}px) rotateZ(${{dx * 0.06}}deg)`;
+
+                clearTint();
+                if (dx > 28) {{
+                    cardFace.classList.add("tint-right");
+                    statusRect.innerText = "DOĞRU";
+                    statusRect.classList.add("show-right");
+                }} else if (dx < -28) {{
+                    cardFace.classList.add("tint-left");
+                    statusRect.innerText = "YANLIŞ";
+                    statusRect.classList.add("show-left");
+                }}
+            }}
+
+            function onUp() {{
+                if (!isDragging || animating) return;
+                isDragging = false;
+                const dx = currentX - startX;
+
+                if (dx > 85) {{
+                    triggerSwipe("right");
+                }} else if (dx < -85) {{
+                    triggerSwipe("left");
+                }} else {{
+                    swipeBox.classList.remove("dragging");
+                    clearTint();
+                    swipeBox.style.transform = "translateX(0px) rotateZ(0deg)";
+                    if (movedDistance < 12) {{
+                        flipCard();
+                    }}
+                }}
+            }}
+
+            swipeBox.addEventListener("touchstart", (e) => {{
+                if (e.touches.length > 0) onDown(e.touches[0].clientX);
+            }}, {{ passive: true }});
+
+            swipeBox.addEventListener("touchmove", (e) => {{
+                if (e.touches.length > 0) onMove(e.touches[0].clientX);
+            }}, {{ passive: true }});
+
+            swipeBox.addEventListener("touchend", () => onUp());
+
+            swipeBox.addEventListener("mousedown", (e) => onDown(e.clientX));
+            window.addEventListener("mousemove", (e) => {{ if (isDragging) onMove(e.clientX); }});
+            window.addEventListener("mouseup", () => {{ if (isDragging) onUp(); }});
+
+            speakBtn.addEventListener("click", () => {{
+                const item = deck[pos];
+                const cleanText = item.word.en.split("(")[0].trim();
+                if ("speechSynthesis" in window) {{
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(cleanText);
+                    utter.lang = "en-US";
+                    utter.rate = 0.92;
+                    window.speechSynthesis.speak(utter);
+                }}
+            }});
+
+            renderCurrentFace();
+        </script>
+    </body>
+    </html>
+    """
+
+    components.html(card_html, height=520)
 
 # --- SAYFA 2: YENİ KELİME EKLE ---
 elif st.session_state.active_page == "add":
@@ -810,8 +785,6 @@ elif st.session_state.active_page == "add":
                     "ex_tr": new_ex_tr.strip()
                 })
                 save_words(st.session_state.words_db)
-                if target_lvl == level:
-                    init_deck(level)
                 st.success(f"✅ **{new_en}** ({target_lvl}) eklendi!")
             else:
                 st.warning("⚠️ İngilizce kelime ve Türkçe anlam alanlarını doldur.")
