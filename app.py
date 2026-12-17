@@ -210,7 +210,7 @@ INITIAL_DATA = {
         {"en": "Figure out", "tr": "çözmek, anlamak", "ex_en": "It took a few minutes to figure out the cause.", "ex_tr": "Nedeni anlamak birkaç dakika sürdü."},
         {"en": "Get away with", "tr": "yanına kar kalmak", "ex_en": "They shouldn't get away with breaking rules.", "ex_tr": "Kuralları çiğnemek yanlarına kar kalmamalı."},
         {"en": "Hold up", "tr": "geçerliliğini korumak/geciktirmek", "ex_en": "Traffic held us up on the way.", "ex_tr": "Yolda trafik bizi geciktirdi."},
-        {"en": "Lead to", "tr": "yol açmak, neden olmak", "ex_en": "Careless habits can lead to mistakes.", "ex_tr": "Dikkatsiz alışkanlıklar hatalara yol açabilir."},
+        {"en": "Lead to", "tr": "yol açmak, neden olmak", "ex_tr": "Careless habits can lead to mistakes.", "ex_tr": "Dikkatsiz alışkanlıklar hatalara yol açabilir."},
         {"en": "Make up for", "tr": "telafi etmek", "ex_en": "We can make up for the lost time tomorrow.", "ex_tr": "Kaybedilen zamanı yarın telafi edebiliriz."},
         {"en": "Point out", "tr": "belirtmek, işaret etmek", "ex_en": "He pointed out a key detail in the text.", "ex_tr": "Metindeki önemli bir ayrıntıya dikkat çekti."},
         {"en": "Once in a blue moon", "tr": "kırk yılda bir", "ex_en": "We eat out once in a blue moon.", "ex_tr": "Kırk yılda bir dışarıda yeriz."},
@@ -370,7 +370,7 @@ with lvl_c2:
 level = st.session_state.current_level
 words = st.session_state.words_db[level]
 
-# --- SAYFA 1: BÜYÜK YEŞİL KARE KART (DOKUNUNCA ÇEVİR, SAĞA/SOLA KAYDIR) ---
+# --- SAYFA 1: BÜYÜK YEŞİL KARE KART ---
 if st.session_state.active_page == "cards":
     deck = st.session_state.deck
     total = len(deck)
@@ -386,10 +386,8 @@ if st.session_state.active_page == "cards":
         direction = item["direction"]
 
         if direction == "EN_TO_TR":
-            front_badge = "B1 / B2 • İNGİLİZCE" if level == "B1" else "B2 • İNGİLİZCE"
             front_badge = f"{level} • 🇬🇧 İNGİLİZCE"
             front_main = w["en"]
-            front_sub = "Aklından tahmin et • Çevirmek için dokun"
             back_badge = f"{level} • 🇹🇷 TÜRKÇE KARŞILIĞI"
             back_main = w["tr"]
             back_ex_en = w.get("ex_en", "")
@@ -397,7 +395,6 @@ if st.session_state.active_page == "cards":
         else:
             front_badge = f"{level} • 🇹🇷 TÜRKÇE"
             front_main = w["tr"]
-            front_sub = "Aklından tahmin et • Çevirmek için dokun"
             back_badge = f"{level} • 🇬🇧 İNGİLİZCE KARŞILIĞI"
             back_main = w["en"]
             back_ex_en = w.get("ex_en", "")
@@ -409,7 +406,6 @@ if st.session_state.active_page == "cards":
             f"❌ Yanlış: {st.session_state.wrong_count}"
         )
 
-        # Query param dinleyici (kart sağa veya sola kaydırıldığında tetiklenir)
         qp = st.query_params
         swipe_dir = qp.get("swipe_dir", None)
         swipe_seq = qp.get("swipe_seq", None)
@@ -432,13 +428,11 @@ if st.session_state.active_page == "cards":
             st.query_params.clear()
             st.rerun()
 
-        # JSON güvenli veri aktarımı
         card_payload = json.dumps({
             "round": st.session_state.round_num,
             "pos": pos,
             "frontBadge": front_badge,
             "frontMain": front_main,
-            "frontSub": front_sub,
             "backBadge": back_badge,
             "backMain": back_main,
             "backExEn": back_ex_en,
@@ -481,25 +475,12 @@ if st.session_state.active_page == "cards":
                 height: 100%;
                 position: relative;
                 transform-style: preserve-3d;
-                transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+                transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
                 border-radius: 26px;
                 cursor: pointer;
             }}
             .swipe-card.dragging {{
                 transition: none !important;
-            }}
-            .swipe-card.flipped {{
-                transform: rotateY(180deg);
-            }}
-            .swipe-card.fly-right {{
-                transform: translateX(135%) rotate(18deg) !important;
-                opacity: 0;
-                transition: transform 0.36s ease-in, opacity 0.36s ease-in !important;
-            }}
-            .swipe-card.fly-left {{
-                transform: translateX(-135%) rotate(-18deg) !important;
-                opacity: 0;
-                transition: transform 0.36s ease-in, opacity 0.36s ease-in !important;
             }}
             .face {{
                 position: absolute;
@@ -543,17 +524,11 @@ if st.session_state.active_page == "cards":
                 margin-bottom: 14px;
             }}
             .main-text {{
-                font-size: 1.85rem;
+                font-size: 1.9rem;
                 font-weight: 800;
                 line-height: 1.25;
-                margin: 4px 0 10px 0;
+                margin: 6px 0;
                 word-break: break-word;
-            }}
-            .sub-text {{
-                font-size: 0.85rem;
-                opacity: 0.88;
-                font-weight: 500;
-                margin-top: 8px;
             }}
             .ex-box {{
                 margin-top: 14px;
@@ -618,7 +593,6 @@ if st.session_state.active_page == "cards":
                     <div class="face front" id="frontFace">
                         <div class="badge" id="frontBadge"></div>
                         <div class="main-text" id="frontMain"></div>
-                        <div class="sub-text" id="frontSub"></div>
                     </div>
                     <div class="face back" id="backFace">
                         <div class="badge" id="backBadge"></div>
@@ -640,7 +614,6 @@ if st.session_state.active_page == "cards":
                 const data = {card_payload};
                 document.getElementById("frontBadge").innerText = data.frontBadge;
                 document.getElementById("frontMain").innerText = data.frontMain;
-                document.getElementById("frontSub").innerText = data.frontSub;
                 document.getElementById("backBadge").innerText = data.backBadge;
                 document.getElementById("backMain").innerText = data.backMain;
 
@@ -662,10 +635,13 @@ if st.session_state.active_page == "cards":
                 let movedDistance = 0;
                 let committed = false;
 
-                function updateVisualDrag(dx) {{
-                    const rot = dx * 0.06;
+                function applyCardTransform(dx, rotZ) {{
                     const flipDeg = isFlipped ? 180 : 0;
-                    card.style.transform = `translateX(${{dx}}px) rotateY(${{flipDeg}}deg) rotateZ(${{rot}}deg)`;
+                    card.style.transform = `translateX(${{dx}}px) rotateY(${{flipDeg}}deg) rotateZ(${{rotZ}}deg)`;
+                }}
+
+                function updateVisualDrag(dx) {{
+                    applyCardTransform(dx, dx * 0.06);
 
                     frontFace.classList.remove("tint-right", "tint-left");
                     backFace.classList.remove("tint-right", "tint-left");
@@ -689,28 +665,29 @@ if st.session_state.active_page == "cards":
                     frontFace.classList.remove("tint-right", "tint-left");
                     backFace.classList.remove("tint-right", "tint-left");
                     statusRect.classList.remove("show-right", "show-left");
-                    const flipDeg = isFlipped ? 180 : 0;
-                    card.style.transform = `translateX(0px) rotateY(${{flipDeg}}deg) rotateZ(0deg)`;
+                    applyCardTransform(0, 0);
                 }}
 
                 function triggerSwipe(direction) {{
                     if (committed) return;
                     committed = true;
                     card.classList.remove("dragging");
+                    card.style.transition = "transform 0.34s ease-in, opacity 0.34s ease-in";
 
                     if (direction === "right") {{
                         frontFace.classList.add("tint-right");
                         backFace.classList.add("tint-right");
                         statusRect.innerText = "DOĞRU";
                         statusRect.classList.add("show-right");
-                        card.classList.add("fly-right");
+                        applyCardTransform(460, 18);
                     }} else {{
                         frontFace.classList.add("tint-left");
                         backFace.classList.add("tint-left");
                         statusRect.innerText = "YANLIŞ";
                         statusRect.classList.add("show-left");
-                        card.classList.add("fly-left");
+                        applyCardTransform(-460, -18);
                     }}
+                    card.style.opacity = "0";
 
                     setTimeout(() => {{
                         try {{
@@ -724,7 +701,7 @@ if st.session_state.active_page == "cards":
                             url.searchParams.set("swipe_dir", direction);
                             window.location.href = url.toString();
                         }}
-                    }}, 320);
+                    }}, 300);
                 }}
 
                 function onPointerDown(clientX) {{
@@ -754,11 +731,14 @@ if st.session_state.active_page == "cards":
                     }} else if (dx < -85) {{
                         triggerSwipe("left");
                     }} else {{
-                        resetCard();
-                        if (movedDistance < 10) {{
+                        card.classList.remove("dragging");
+                        frontFace.classList.remove("tint-right", "tint-left");
+                        backFace.classList.remove("tint-right", "tint-left");
+                        statusRect.classList.remove("show-right", "show-left");
+                        if (movedDistance < 12) {{
                             isFlipped = !isFlipped;
-                            card.classList.toggle("flipped", isFlipped);
                         }}
+                        applyCardTransform(0, 0);
                     }}
                 }}
 
@@ -792,7 +772,6 @@ if st.session_state.active_page == "cards":
 
         components.html(card_html, height=445)
 
-        # Seslendirme butonu
         if st.button("🔊 Kelimeyi Seslendir", key=f"audio_btn_{st.session_state.round_num}_{pos}"):
             st.audio(generate_audio(w["en"]), format="audio/mp3", autoplay=True)
 
