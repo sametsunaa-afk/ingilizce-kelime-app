@@ -1,11 +1,11 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import json
 import os
 import random
 from io import BytesIO
 from gtts import gTTS
 
-# Sayfa Ayarları
 st.set_page_config(
     page_title="VocabMaster | B1 & B2",
     page_icon="🌿",
@@ -13,7 +13,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# Özel CSS Tasarımı
 st.markdown("""
 <style>
     .stApp {
@@ -21,81 +20,40 @@ st.markdown("""
         color: #1B4332 !important;
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
+    .block-container {
+        padding-top: 0.9rem !important;
+        padding-bottom: 1.5rem !important;
+        max-width: 560px !important;
+    }
     .main-title {
         color: #1B4332 !important;
         text-align: center;
         font-weight: 800;
-        font-size: 2rem;
-        margin-bottom: 0.2rem;
+        font-size: 1.75rem;
+        margin-bottom: 0.1rem;
+        line-height: 1.2;
     }
     .sub-title {
         color: #2D6A4F !important;
         text-align: center;
-        font-size: 0.95rem;
+        font-size: 0.88rem;
         font-weight: 500;
-        margin-bottom: 1.2rem;
+        margin-bottom: 0.8rem;
     }
     p, label, .stCaption, div[data-testid="stCaptionContainer"] {
         color: #2D6A4F !important;
         font-weight: 500;
-    }
-    .word-card {
-        background-color: #FFFFFF !important;
-        border-radius: 20px;
-        padding: 24px 20px;
-        box-shadow: 0 8px 24px rgba(27, 67, 50, 0.1);
-        border-top: 6px solid #2D6A4F;
-        text-align: center;
-        margin-bottom: 16px;
-    }
-    .lang-badge {
-        display: inline-block;
-        background-color: #EBF5EE;
-        color: #2D6A4F !important;
-        font-size: 0.82rem;
-        font-weight: 700;
-        padding: 4px 14px;
-        border-radius: 20px;
-        margin-bottom: 10px;
-        border: 1px solid #B7E4C7;
-    }
-    .word-main {
-        color: #1B4332 !important;
-        font-size: 1.9rem;
-        font-weight: 700;
-        margin-bottom: 8px;
-        line-height: 1.3;
-    }
-    .example-box {
-        background-color: #EBF5EE !important;
-        border-left: 5px solid #2D6A4F;
-        padding: 14px;
-        border-radius: 10px;
-        text-align: left;
-        margin-top: 16px;
-    }
-    .example-en {
-        color: #1B4332 !important;
-        font-size: 1rem;
-        font-weight: 600;
-        font-style: italic;
-    }
-    .example-tr {
-        color: #40916C !important;
-        font-size: 0.92rem;
-        margin-top: 5px;
     }
     div.stButton > button {
         background-color: #2D6A4F !important;
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 12px !important;
-        padding: 0.6rem 1.1rem !important;
-        font-weight: 600 !important;
-        font-size: 1rem !important;
-        transition: all 0.2s ease-in-out !important;
+        padding: 0.55rem 0.9rem !important;
+        font-weight: 700 !important;
+        font-size: 0.92rem !important;
         width: 100%;
-        box-shadow: 0 4px 6px rgba(45, 106, 79, 0.2) !important;
+        box-shadow: 0 4px 8px rgba(45, 106, 79, 0.18) !important;
     }
     div.stButton > button p {
         color: #FFFFFF !important;
@@ -103,45 +61,19 @@ st.markdown("""
     div.stButton > button:hover {
         background-color: #1B4332 !important;
     }
-    div.stButton > button:disabled {
-        background-color: #A3B18A !important;
-        opacity: 0.75;
+    .menu-panel {
+        background-color: #FFFFFF;
+        border: 2px solid #95D5B2;
+        border-radius: 16px;
+        padding: 12px;
+        margin-bottom: 14px;
+        box-shadow: 0 8px 20px rgba(27, 67, 50, 0.08);
     }
     .stTextInput input {
         background-color: #FFFFFF !important;
         color: #1B4332 !important;
         border: 2px solid #74C69D !important;
-        border-radius: 12px !important;
-        font-size: 1rem !important;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-        justify-content: center;
-        flex-wrap: wrap;
-        border-bottom: 2px solid #B7E4C7;
-        padding-bottom: 8px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        background-color: #D8F3DC !important;
         border-radius: 10px !important;
-        color: #1B4332 !important;
-        font-weight: 700 !important;
-        padding: 8px 14px !important;
-        border: 1px solid #95D5B2 !important;
-    }
-    .stTabs [data-baseweb="tab"] p {
-        color: #1B4332 !important;
-        font-weight: 700 !important;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: #2D6A4F !important;
-        border-color: #1B4332 !important;
-    }
-    .stTabs [aria-selected="true"] p {
-        color: #FFFFFF !important;
-    }
-    .stTabs [data-baseweb="tab-highlight"] {
-        background-color: #1B4332 !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -338,209 +270,568 @@ def generate_audio(text):
     fp.seek(0)
     return fp.read()
 
-# --- KARIŞIK SIRALAMA VE 3 SEÇENEKLİ KART OLUŞTURUCU ---
-def build_shuffled_deck(level):
+def build_deck(level):
     word_list = st.session_state.words_db[level]
-    shuffled_words = random.sample(word_list, len(word_list))
+    shuffled = random.sample(word_list, len(word_list))
     deck = []
-
-    for target in shuffled_words:
+    for w in shuffled:
         direction = random.choice(["EN_TO_TR", "TR_TO_EN"])
-        if direction == "EN_TO_TR":
-            wrong_pool = [w["tr"] for w in word_list if w["tr"] != target["tr"]]
-            wrong_choices = random.sample(wrong_pool, min(2, len(wrong_pool)))
-            correct_answer = target["tr"]
-        else:
-            wrong_pool = [w["en"] for w in word_list if w["en"] != target["en"]]
-            wrong_choices = random.sample(wrong_pool, min(2, len(wrong_pool)))
-            correct_answer = target["en"]
-
-        options = wrong_choices + [correct_answer]
-        random.shuffle(options)
-
         deck.append({
-            "word": target,
-            "direction": direction,
-            "correct_answer": correct_answer,
-            "options": options,
-            "answered": False,
-            "selected": None,
-            "is_correct": None
+            "word": w,
+            "direction": direction
         })
-
     return deck
 
-def init_level_deck(level):
-    st.session_state.deck = build_shuffled_deck(level)
+def init_deck(level):
+    st.session_state.deck = build_deck(level)
     st.session_state.deck_pos = 0
-    st.session_state.round_number = st.session_state.get("round_number", 1)
+    st.session_state.round_num = st.session_state.get("round_num", 1) + 1
+    st.session_state.correct_count = 0
+    st.session_state.wrong_count = 0
 
-# --- SESSION STATE YÖNETİMİ ---
+# --- SESSION STATE ---
 if "words_db" not in st.session_state:
     st.session_state.words_db = load_words()
 
 if "current_level" not in st.session_state:
     st.session_state.current_level = "B1"
 
-if "round_number" not in st.session_state:
-    st.session_state.round_number = 1
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "cards"
+
+if "menu_open" not in st.session_state:
+    st.session_state.menu_open = False
+
+if "round_num" not in st.session_state:
+    st.session_state.round_num = 1
+
+if "correct_count" not in st.session_state:
+    st.session_state.correct_count = 0
+
+if "wrong_count" not in st.session_state:
+    st.session_state.wrong_count = 0
 
 if "deck" not in st.session_state:
-    init_level_deck(st.session_state.current_level)
+    st.session_state.deck = build_deck(st.session_state.current_level)
+    st.session_state.deck_pos = 0
 
-# --- ARAYÜZ BAŞLANGICI ---
-st.markdown('<div class="main-title">🌿 VocabMaster</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">B1 & B2 Kelime Pratiği</div>', unsafe_allow_html=True)
-
-col_lvl1, col_lvl2 = st.columns(2)
-with col_lvl1:
-    if st.button("📘 B1 Seviyesi (" + str(len(st.session_state.words_db["B1"])) + " Kelime)"):
-        st.session_state.current_level = "B1"
-        st.session_state.round_number += 1
-        init_level_deck("B1")
+# --- ÜST BAR: SOL ÜSTTE 3 ÇİZGİ MENÜ + BAŞLIK ---
+top_c1, top_c2, top_c3 = st.columns([1.2, 5.6, 1.2])
+with top_c1:
+    if st.button("☰", key="hamburger_btn"):
+        st.session_state.menu_open = not st.session_state.menu_open
         st.rerun()
-with col_lvl2:
-    if st.button("📗 B2 Seviyesi (" + str(len(st.session_state.words_db["B2"])) + " Kelime)"):
+with top_c2:
+    st.markdown('<div class="main-title">🌿 VocabMaster</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-title">B1 & B2 Kelime Kartları</div>', unsafe_allow_html=True)
+with top_c3:
+    st.write("")
+
+# --- 3 ÇİZGİ ALT MENÜ PANELİ ---
+if st.session_state.menu_open:
+    st.markdown('<div class="menu-panel">', unsafe_allow_html=True)
+    m1, m2, m3 = st.columns(3)
+    with m1:
+        if st.button("🗂️ Kartlar", key="nav_cards"):
+            st.session_state.active_page = "cards"
+            st.session_state.menu_open = False
+            st.rerun()
+    with m2:
+        if st.button("➕ Ekle", key="nav_add"):
+            st.session_state.active_page = "add"
+            st.session_state.menu_open = False
+            st.rerun()
+    with m3:
+        if st.button("📋 Liste", key="nav_list"):
+            st.session_state.active_page = "list"
+            st.session_state.menu_open = False
+            st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# --- B1 / B2 KUR SEÇİMİ ---
+lvl_c1, lvl_c2 = st.columns(2)
+with lvl_c1:
+    b1_label = f"📘 B1 ({len(st.session_state.words_db['B1'])})"
+    if st.session_state.current_level == "B1":
+        b1_label = f"✅ {b1_label}"
+    if st.button(b1_label, key="btn_lvl_b1"):
+        st.session_state.current_level = "B1"
+        init_deck("B1")
+        st.rerun()
+with lvl_c2:
+    b2_label = f"📗 B2 ({len(st.session_state.words_db['B2'])})"
+    if st.session_state.current_level == "B2":
+        b2_label = f"✅ {b2_label}"
+    if st.button(b2_label, key="btn_lvl_b2"):
         st.session_state.current_level = "B2"
-        st.session_state.round_number += 1
-        init_level_deck("B2")
+        init_deck("B2")
         st.rerun()
 
 level = st.session_state.current_level
 words = st.session_state.words_db[level]
 
-st.info(f"Şu an seçili kur: **{level} Seviyesi**")
-
-tab1, tab2, tab3 = st.tabs(["🗂️ Kelimeler", "➕ Yeni Kelime Ekle", "📋 Tüm Liste"])
-
-# --- SEKME 1: 3 SEÇENEKLİ KARIŞIK KELİME KARTLARI ---
-with tab1:
+# --- SAYFA 1: BÜYÜK YEŞİL KARE KART (DOKUNUNCA ÇEVİR, SAĞA/SOLA KAYDIR) ---
+if st.session_state.active_page == "cards":
     deck = st.session_state.deck
-    total_cards = len(deck)
+    total = len(deck)
+    pos = st.session_state.deck_pos
 
-    if total_cards > 0:
-        pos = st.session_state.deck_pos
-        if pos >= total_cards:
+    if total > 0:
+        if pos >= total:
             pos = 0
             st.session_state.deck_pos = 0
 
         item = deck[pos]
-        current_word = item["word"]
+        w = item["word"]
         direction = item["direction"]
 
-        st.progress((pos + 1) / total_cards)
-        st.caption(f"Tur {st.session_state.round_number} • Kelime {pos + 1} / {total_cards} (Karışık Sıra)")
-
         if direction == "EN_TO_TR":
-            badge_text = "🇬🇧 İngilizce ➔ 🇹🇷 Türkçe"
-            question_text = current_word["en"]
-            prompt_text = "Doğru Türkçe karşılığı seç:"
+            front_badge = "B1 / B2 • İNGİLİZCE" if level == "B1" else "B2 • İNGİLİZCE"
+            front_badge = f"{level} • 🇬🇧 İNGİLİZCE"
+            front_main = w["en"]
+            front_sub = "Aklından tahmin et • Çevirmek için dokun"
+            back_badge = f"{level} • 🇹🇷 TÜRKÇE KARŞILIĞI"
+            back_main = w["tr"]
+            back_ex_en = w.get("ex_en", "")
+            back_ex_tr = w.get("ex_tr", "")
         else:
-            badge_text = "🇹🇷 Türkçe ➔ 🇬🇧 İngilizce"
-            question_text = current_word["tr"]
-            prompt_text = "Doğru İngilizce karşılığı seç:"
+            front_badge = f"{level} • 🇹🇷 TÜRKÇE"
+            front_main = w["tr"]
+            front_sub = "Aklından tahmin et • Çevirmek için dokun"
+            back_badge = f"{level} • 🇬🇧 İNGİLİZCE KARŞILIĞI"
+            back_main = w["en"]
+            back_ex_en = w.get("ex_en", "")
+            back_ex_tr = w.get("ex_tr", "")
 
-        example_html = ""
-        if item["answered"] and current_word.get("ex_en"):
-            example_html = (
-                f'<div class="example-box">'
-                f'<div class="example-en">"{current_word["ex_en"]}"</div>'
-                f'<div class="example-tr">{current_word.get("ex_tr", "")}</div>'
-                f'</div>'
-            )
-
-        card_html = (
-            f'<div class="word-card">'
-            f'<div class="lang-badge">{badge_text}</div>'
-            f'<div style="font-size:0.9rem; color:#52796F; font-weight:600; margin-bottom:4px;">{prompt_text}</div>'
-            f'<div class="word-main">{question_text}</div>'
-            f'{example_html}'
-            f'</div>'
+        st.caption(
+            f"Kart {pos + 1} / {total} • "
+            f"✅ Doğru: {st.session_state.correct_count} • "
+            f"❌ Yanlış: {st.session_state.wrong_count}"
         )
-        st.markdown(card_html, unsafe_allow_html=True)
 
-        # Seslendirme butonları
-        if st.button("🔊 Kelimeyi Dinle", key=f"listen_word_{st.session_state.round_number}_{pos}"):
-            st.audio(generate_audio(current_word["en"]), format="audio/mp3", autoplay=True)
+        # Query param dinleyici (kart sağa veya sola kaydırıldığında tetiklenir)
+        qp = st.query_params
+        swipe_dir = qp.get("swipe_dir", None)
+        swipe_seq = qp.get("swipe_seq", None)
 
-        if item["answered"] and current_word.get("ex_en"):
-            if st.button("🗣️ Örnek Cümleyi Dinle", key=f"listen_ex_{st.session_state.round_number}_{pos}"):
-                st.audio(generate_audio(current_word["ex_en"]), format="audio/mp3", autoplay=True)
+        if "last_swipe_seq" not in st.session_state:
+            st.session_state.last_swipe_seq = None
 
-        st.write("")
-
-        # 3 Seçenek
-        for opt_i, opt in enumerate(item["options"]):
-            if st.button(opt, key=f"opt_{st.session_state.round_number}_{pos}_{opt_i}", disabled=item["answered"]):
-                item["answered"] = True
-                item["selected"] = opt
-                item["is_correct"] = (opt == item["correct_answer"])
-                st.rerun()
-
-        if item["answered"]:
-            st.write("")
-            if item["is_correct"]:
-                st.success(f"✅ Doğru: **{item['correct_answer']}**")
+        if swipe_dir in ["right", "left"] and swipe_seq and swipe_seq != st.session_state.last_swipe_seq:
+            st.session_state.last_swipe_seq = swipe_seq
+            if swipe_dir == "right":
+                st.session_state.correct_count += 1
             else:
-                st.error(f"❌ Seçimin: {item['selected']} | Doğru cevap: **{item['correct_answer']}**")
+                st.session_state.wrong_count += 1
 
-        st.write("")
-        if pos < total_cards - 1:
-            if st.button("Sonraki Kelime ➡️", key=f"next_word_{st.session_state.round_number}_{pos}"):
+            if pos + 1 < total:
                 st.session_state.deck_pos += 1
-                st.rerun()
-        else:
-            if st.button("🔄 Yeni Karışık Sırayla Başla", key=f"reshuffle_end_{st.session_state.round_number}"):
-                st.session_state.round_number += 1
-                init_level_deck(level)
-                st.rerun()
+            else:
+                init_deck(level)
 
-        if st.button("🔀 Sırayı Şimdi Yeniden Karıştır", key=f"reshuffle_anytime_{st.session_state.round_number}_{pos}"):
-            st.session_state.round_number += 1
-            init_level_deck(level)
+            st.query_params.clear()
             st.rerun()
 
-# --- SEKME 2: YENİ KELİME EKLEME ---
-with tab2:
-    st.markdown("### ➕ Sözlüğe Yeni Kelime Ekle")
-    st.write("Öğrendiğiniz yeni kelimeleri buradan ekleyebilirsiniz.")
+        # JSON güvenli veri aktarımı
+        card_payload = json.dumps({
+            "round": st.session_state.round_num,
+            "pos": pos,
+            "frontBadge": front_badge,
+            "frontMain": front_main,
+            "frontSub": front_sub,
+            "backBadge": back_badge,
+            "backMain": back_main,
+            "backExEn": back_ex_en,
+            "backExTr": back_ex_tr
+        }, ensure_ascii=False)
 
+        card_html = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+        <style>
+            * {{
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
+                user-select: none;
+            }}
+            body {{
+                margin: 0;
+                padding: 6px 4px;
+                background: transparent;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+            }}
+            .stage {{
+                width: 100%;
+                max-width: 420px;
+                aspect-ratio: 1 / 1;
+                max-height: 410px;
+                perspective: 1100px;
+                position: relative;
+                touch-action: pan-y;
+            }}
+            .swipe-card {{
+                width: 100%;
+                height: 100%;
+                position: relative;
+                transform-style: preserve-3d;
+                transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease;
+                border-radius: 26px;
+                cursor: pointer;
+            }}
+            .swipe-card.dragging {{
+                transition: none !important;
+            }}
+            .swipe-card.flipped {{
+                transform: rotateY(180deg);
+            }}
+            .swipe-card.fly-right {{
+                transform: translateX(135%) rotate(18deg) !important;
+                opacity: 0;
+                transition: transform 0.36s ease-in, opacity 0.36s ease-in !important;
+            }}
+            .swipe-card.fly-left {{
+                transform: translateX(-135%) rotate(-18deg) !important;
+                opacity: 0;
+                transition: transform 0.36s ease-in, opacity 0.36s ease-in !important;
+            }}
+            .face {{
+                position: absolute;
+                inset: 0;
+                backface-visibility: hidden;
+                -webkit-backface-visibility: hidden;
+                background-color: #2D6A4F;
+                color: #FFFFFF;
+                border-radius: 26px;
+                padding: 24px 20px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                box-shadow: 0 12px 28px rgba(27, 67, 50, 0.22);
+                border: 2px solid #40916C;
+                transition: background-color 0.15s ease, border-color 0.15s ease;
+                overflow: hidden;
+            }}
+            .face.back {{
+                transform: rotateY(180deg);
+                background-color: #1B4332;
+                border-color: #52B788;
+            }}
+            .face.tint-right {{
+                background-color: #1E8E3E !important;
+                border-color: #6EE7B7 !important;
+            }}
+            .face.tint-left {{
+                background-color: #C62828 !important;
+                border-color: #FCA5A5 !important;
+            }}
+            .badge {{
+                font-size: 0.76rem;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+                background: rgba(255, 255, 255, 0.16);
+                padding: 5px 12px;
+                border-radius: 999px;
+                margin-bottom: 14px;
+            }}
+            .main-text {{
+                font-size: 1.85rem;
+                font-weight: 800;
+                line-height: 1.25;
+                margin: 4px 0 10px 0;
+                word-break: break-word;
+            }}
+            .sub-text {{
+                font-size: 0.85rem;
+                opacity: 0.88;
+                font-weight: 500;
+                margin-top: 8px;
+            }}
+            .ex-box {{
+                margin-top: 14px;
+                background: rgba(255, 255, 255, 0.12);
+                border-radius: 14px;
+                padding: 10px 12px;
+                font-size: 0.84rem;
+                line-height: 1.35;
+                max-height: 105px;
+                overflow-y: auto;
+            }}
+            .ex-tr {{
+                opacity: 0.88;
+                margin-top: 4px;
+                font-size: 0.8rem;
+            }}
+            .status-rect {{
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%) scale(0.85);
+                padding: 12px 26px;
+                border-radius: 12px;
+                font-size: 1.65rem;
+                font-weight: 900;
+                letter-spacing: 2px;
+                opacity: 0;
+                pointer-events: none;
+                z-index: 20;
+                transition: opacity 0.12s ease, transform 0.12s ease;
+                background: #FFFFFF;
+                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+            }}
+            .status-rect.show-right {{
+                opacity: 1;
+                color: #1E8E3E;
+                border: 4px solid #1E8E3E;
+                transform: translate(-50%, -50%) rotate(-8deg) scale(1);
+            }}
+            .status-rect.show-left {{
+                opacity: 1;
+                color: #C62828;
+                border: 4px solid #C62828;
+                transform: translate(-50%, -50%) rotate(8deg) scale(1);
+            }}
+            .hint-bar {{
+                margin-top: 10px;
+                width: 100%;
+                max-width: 420px;
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.78rem;
+                font-weight: 700;
+                color: #2D6A4F;
+                padding: 0 6px;
+            }}
+        </style>
+        </head>
+        <body>
+            <div class="stage" id="stage">
+                <div class="swipe-card" id="card">
+                    <div class="face front" id="frontFace">
+                        <div class="badge" id="frontBadge"></div>
+                        <div class="main-text" id="frontMain"></div>
+                        <div class="sub-text" id="frontSub"></div>
+                    </div>
+                    <div class="face back" id="backFace">
+                        <div class="badge" id="backBadge"></div>
+                        <div class="main-text" id="backMain"></div>
+                        <div class="ex-box" id="exBox" style="display:none;">
+                            <div id="backExEn"></div>
+                            <div class="ex-tr" id="backExTr"></div>
+                        </div>
+                    </div>
+                    <div class="status-rect" id="statusRect"></div>
+                </div>
+            </div>
+            <div class="hint-bar">
+                <span>⬅️ Sola Kaydır: YANLIŞ</span>
+                <span>Sağa Kaydır: DOĞRU ➡️</span>
+            </div>
+
+            <script>
+                const data = {card_payload};
+                document.getElementById("frontBadge").innerText = data.frontBadge;
+                document.getElementById("frontMain").innerText = data.frontMain;
+                document.getElementById("frontSub").innerText = data.frontSub;
+                document.getElementById("backBadge").innerText = data.backBadge;
+                document.getElementById("backMain").innerText = data.backMain;
+
+                if (data.backExEn) {{
+                    document.getElementById("exBox").style.display = "block";
+                    document.getElementById("backExEn").innerText = '"' + data.backExEn + '"';
+                    document.getElementById("backExTr").innerText = data.backExTr || "";
+                }}
+
+                const card = document.getElementById("card");
+                const frontFace = document.getElementById("frontFace");
+                const backFace = document.getElementById("backFace");
+                const statusRect = document.getElementById("statusRect");
+
+                let isFlipped = false;
+                let startX = 0;
+                let currentX = 0;
+                let isDragging = false;
+                let movedDistance = 0;
+                let committed = false;
+
+                function updateVisualDrag(dx) {{
+                    const rot = dx * 0.06;
+                    const flipDeg = isFlipped ? 180 : 0;
+                    card.style.transform = `translateX(${{dx}}px) rotateY(${{flipDeg}}deg) rotateZ(${{rot}}deg)`;
+
+                    frontFace.classList.remove("tint-right", "tint-left");
+                    backFace.classList.remove("tint-right", "tint-left");
+                    statusRect.classList.remove("show-right", "show-left");
+
+                    if (dx > 28) {{
+                        frontFace.classList.add("tint-right");
+                        backFace.classList.add("tint-right");
+                        statusRect.innerText = "DOĞRU";
+                        statusRect.classList.add("show-right");
+                    }} else if (dx < -28) {{
+                        frontFace.classList.add("tint-left");
+                        backFace.classList.add("tint-left");
+                        statusRect.innerText = "YANLIŞ";
+                        statusRect.classList.add("show-left");
+                    }}
+                }}
+
+                function resetCard() {{
+                    card.classList.remove("dragging");
+                    frontFace.classList.remove("tint-right", "tint-left");
+                    backFace.classList.remove("tint-right", "tint-left");
+                    statusRect.classList.remove("show-right", "show-left");
+                    const flipDeg = isFlipped ? 180 : 0;
+                    card.style.transform = `translateX(0px) rotateY(${{flipDeg}}deg) rotateZ(0deg)`;
+                }}
+
+                function triggerSwipe(direction) {{
+                    if (committed) return;
+                    committed = true;
+                    card.classList.remove("dragging");
+
+                    if (direction === "right") {{
+                        frontFace.classList.add("tint-right");
+                        backFace.classList.add("tint-right");
+                        statusRect.innerText = "DOĞRU";
+                        statusRect.classList.add("show-right");
+                        card.classList.add("fly-right");
+                    }} else {{
+                        frontFace.classList.add("tint-left");
+                        backFace.classList.add("tint-left");
+                        statusRect.innerText = "YANLIŞ";
+                        statusRect.classList.add("show-left");
+                        card.classList.add("fly-left");
+                    }}
+
+                    setTimeout(() => {{
+                        try {{
+                            const parentUrl = new URL(window.parent.location.href);
+                            parentUrl.searchParams.set("swipe_dir", direction);
+                            parentUrl.searchParams.set("swipe_seq", String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6));
+                            window.parent.history.replaceState({{}}, "", parentUrl.toString());
+                            window.parent.location.replace(parentUrl.toString());
+                        }} catch (e) {{
+                            const url = new URL(window.location.href);
+                            url.searchParams.set("swipe_dir", direction);
+                            window.location.href = url.toString();
+                        }}
+                    }}, 320);
+                }}
+
+                function onPointerDown(clientX) {{
+                    if (committed) return;
+                    isDragging = true;
+                    movedDistance = 0;
+                    startX = clientX;
+                    currentX = clientX;
+                    card.classList.add("dragging");
+                }}
+
+                function onPointerMove(clientX) {{
+                    if (!isDragging || committed) return;
+                    currentX = clientX;
+                    const dx = currentX - startX;
+                    movedDistance = Math.max(movedDistance, Math.abs(dx));
+                    updateVisualDrag(dx);
+                }}
+
+                function onPointerUp() {{
+                    if (!isDragging || committed) return;
+                    isDragging = false;
+                    const dx = currentX - startX;
+
+                    if (dx > 85) {{
+                        triggerSwipe("right");
+                    }} else if (dx < -85) {{
+                        triggerSwipe("left");
+                    }} else {{
+                        resetCard();
+                        if (movedDistance < 10) {{
+                            isFlipped = !isFlipped;
+                            card.classList.toggle("flipped", isFlipped);
+                        }}
+                    }}
+                }}
+
+                card.addEventListener("touchstart", (e) => {{
+                    if (e.touches.length > 0) onPointerDown(e.touches[0].clientX);
+                }}, {{ passive: true }});
+
+                card.addEventListener("touchmove", (e) => {{
+                    if (e.touches.length > 0) onPointerMove(e.touches[0].clientX);
+                }}, {{ passive: true }});
+
+                card.addEventListener("touchend", () => {{
+                    onPointerUp();
+                }});
+
+                card.addEventListener("mousedown", (e) => {{
+                    onPointerDown(e.clientX);
+                }});
+
+                window.addEventListener("mousemove", (e) => {{
+                    if (isDragging) onPointerMove(e.clientX);
+                }});
+
+                window.addEventListener("mouseup", () => {{
+                    if (isDragging) onPointerUp();
+                }});
+            </script>
+        </body>
+        </html>
+        """
+
+        components.html(card_html, height=445)
+
+        # Seslendirme butonu
+        if st.button("🔊 Kelimeyi Seslendir", key=f"audio_btn_{st.session_state.round_num}_{pos}"):
+            st.audio(generate_audio(w["en"]), format="audio/mp3", autoplay=True)
+
+# --- SAYFA 2: YENİ KELİME EKLE ---
+elif st.session_state.active_page == "add":
+    st.markdown("### ➕ Yeni Kelime Ekle")
     with st.form("add_word_form", clear_on_submit=True):
-        target_lvl = st.selectbox("Hangi Kura Eklensin?", ["B1", "B2"], index=0 if level == "B1" else 1)
+        target_lvl = st.selectbox("Kur:", ["B1", "B2"], index=0 if level == "B1" else 1)
         new_en = st.text_input("İngilizce Kelime / Kalıp *", placeholder="Örn: Resilient")
         new_tr = st.text_input("Türkçe Anlamı *", placeholder="Örn: dirençli, dayanıklı")
-        new_ex_en = st.text_input("Örnek İngilizce Cümle (İsteğe Bağlı)", placeholder="Örn: She is a very resilient person.")
-        new_ex_tr = st.text_input("Örnek Cümlenin Türkçesi (İsteğe Bağlı)", placeholder="Örn: O çok dayanıklı bir insandır.")
+        new_ex_en = st.text_input("Örnek İngilizce Cümle (İsteğe Bağlı)")
+        new_ex_tr = st.text_input("Örnek Cümlenin Türkçesi (İsteğe Bağlı)")
 
-        submitted = st.form_submit_button("💾 Kelimeyi Kaydet")
+        submitted = st.form_submit_button("💾 Kaydet")
         if submitted:
             if new_en.strip() and new_tr.strip():
-                final_ex_en = new_ex_en.strip() if new_ex_en.strip() else f"We learned the word '{new_en.strip()}' in our English class today."
-                final_ex_tr = new_ex_tr.strip() if new_ex_tr.strip() else f"Bugün İngilizce dersimizde '{new_en.strip()}' kelimesini öğrendik."
-
-                new_entry = {
+                st.session_state.words_db[target_lvl].append({
                     "en": new_en.strip(),
                     "tr": new_tr.strip(),
-                    "ex_en": final_ex_en,
-                    "ex_tr": final_ex_tr
-                }
-                st.session_state.words_db[target_lvl].append(new_entry)
+                    "ex_en": new_ex_en.strip(),
+                    "ex_tr": new_ex_tr.strip()
+                })
                 save_words(st.session_state.words_db)
                 if target_lvl == level:
-                    init_level_deck(level)
-                st.success(f"✅ **{new_en}** başarıyla **{target_lvl}** listesine eklendi!")
+                    init_deck(level)
+                st.success(f"✅ **{new_en}** ({target_lvl}) eklendi!")
             else:
-                st.warning("⚠️ Lütfen İngilizce kelime ve Türkçe anlamı alanlarını doldurun.")
+                st.warning("⚠️ İngilizce kelime ve Türkçe anlam alanlarını doldur.")
 
-# --- SEKME 3: TÜM KELİME LİSTESİ ---
-with tab3:
-    st.markdown(f"### 📋 {level} Seviyesi Tüm Kelimeler ({len(words)} Adet)")
-    search_term = st.text_input("🔍 Kelime Ara...", placeholder="İngilizce veya Türkçe yazın...")
-
+# --- SAYFA 3: TÜM LİSTE ---
+elif st.session_state.active_page == "list":
+    st.markdown(f"### 📋 {level} Listesi ({len(words)} Kelime)")
+    q = st.text_input("🔍 Ara...", placeholder="Kelime veya anlam yaz...")
     for i, w in enumerate(words):
-        if search_term.lower() in w["en"].lower() or search_term.lower() in w["tr"].lower():
+        if q.lower() in w["en"].lower() or q.lower() in w["tr"].lower():
             with st.expander(f"**{w['en']}** — {w['tr']}"):
-                st.write(f"🇬🇧 *{w.get('ex_en', '')}*")
-                st.write(f"🇹🇷 {w.get('ex_tr', '')}")
-                if st.button("🔊 Dinle", key=f"list_audio_{level}_{i}"):
+                if w.get("ex_en"):
+                    st.write(f"🇬🇧 *{w['ex_en']}*")
+                if w.get("ex_tr"):
+                    st.write(f"🇹🇷 {w['ex_tr']}")
+                if st.button("🔊 Dinle", key=f"list_sp_{level}_{i}"):
                     st.audio(generate_audio(w["en"]), format="audio/mp3", autoplay=True)
